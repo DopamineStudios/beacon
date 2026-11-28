@@ -1,3 +1,9 @@
+## [4.7.1](https://github.com/DopamineStudios/beacon/compare/v4.7.0...v4.7.1) (2026-11-28)
+
+### Bug Fixes
+
+* **utils:** Correct architectural misimplementation in confirmation views ([c70a1c0](https://github.com/DopamineStudios/beacon/commit/c70a1c034eafe1e54eb2d9edc9cdae33bc64377b))
+
 # [4.7.0](https://github.com/DopamineStudios/beacon/compare/v4.6.5...v4.7.0) (2026-11-28)
 
 ### Features
