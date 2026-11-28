@@ -1,3 +1,9 @@
+# [4.7.0](https://github.com/DopamineStudios/beacon/compare/v4.6.5...v4.7.0) (2026-11-28)
+
+### Features
+
+* **views:** add parent view refresh and 1.5s delayed update to ConfirmationView (basically a built-in UI return or back feature) ([a8b32a1](https://github.com/DopamineStudios/beacon/commit/a8b32a1aaf6170ef3c8c4b75f7b6d8357155b236))
+
 ## [4.6.5](https://github.com/DopamineStudios/beacon/compare/v4.6.4...v4.6.5) (2026-10-31)
 
 
