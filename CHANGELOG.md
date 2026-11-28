@@ -1,3 +1,9 @@
+## [4.7.2](https://github.com/DopamineStudios/beacon/compare/v4.7.1...v4.7.2) (2026-11-28)
+
+### Bug Fixes
+
+* Use interaction.edit_original_response() instead of interation.message.edit() as the latter can't edit ephemeral messages ([b1e637a](https://github.com/DopamineStudios/beacon/commit/b1e637af68d64d7442cc236431c718fb45c1f8e8))
+
 ## [4.7.1](https://github.com/DopamineStudios/beacon/compare/v4.7.0...v4.7.1) (2026-11-28)
 
 ### Bug Fixes
