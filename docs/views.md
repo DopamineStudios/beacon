@@ -2,7 +2,10 @@ from beacon.core import beacon_commands
 
 ## `views.py` Documentation
 
-The `views.py` utility provides subclasses or wrappers of `discord.ui.View` and `discord.ui.LayoutView` that restrict interaction to a specific user and don't let anyone use the interaction (buttons, dropdowns, etc.) other than the person who triggered the command or interaction, and provides Confirmation Views that trigger a given callback upon confirmation.
+The [`src/beacon/utils/views.py`](src/beacon/utils/views.py) utility provides subclasses or wrappers of
+`discord.ui.View` and `discord.ui.LayoutView` that restrict interaction to a specific user and don't let anyone use the
+interaction (buttons, dropdowns, etc.) other than the person who triggered the command or interaction, and provides
+Confirmation Views that trigger a given callback upon confirmation.
 
 ---
 
@@ -144,11 +147,12 @@ async def wipe_profile(interaction: discord.Interaction):
 
 Both `ConfirmationView` and `DestructiveConfirmationView` accept the following additional parameters:
 
-|          Parameter          |    Type     |                  Default                  |                                                                                Description                                                                                 |
-|:---------------------------:|:-----------:|:-----------------------------------------:|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
-|          `timeout`          |   `float`   |                  `30.0`                   |                                                Time in seconds before the confirmation interaction automatically times out.                                                |
-|        `title_text`         |    `str`    |         `"Pending Confirmation"`          |                                                          Header title text displayed at the top of the interface.                                                          |
-|         `body_text`         |    `str`    | `"Click Confirm to confirm the action."`  |                                                                Main body description detailing the choice.                                                                 |
-| `on_confirmation_callback`  | `Callable`  |                  `None`                   | A synchronous or asynchronous function to execute when "Confirm" is successfully pressed. Use functools.partial if it requires any extra arguments other than interaction. |
-|    `*args` / `**kwargs`     |      -      |                     -                     |                                   Extra positional and keyword arguments forwarded directly into your custom `on_confirmation_callback`.                                   |
-
+|           Parameter            |    Type    |                 Default                  |                                                                                        Description                                                                                         |
+|:------------------------------:|:----------:|:----------------------------------------:|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+|           `timeout`            |  `float`   |                  `30.0`                  |                                                        Time in seconds before the confirmation interaction automatically times out.                                                        |
+|          `title_text`          |   `str`    |         `"Pending Confirmation"`         |                                                                  Header title text displayed at the top of the interface.                                                                  |
+|          `body_text`           |   `str`    | `"Click Confirm to confirm the action."` |                                                                        Main body description detailing the choice.                                                                         |
+|   `on_confirmation_callback`   | `Callable` |                  `None`                  |         A synchronous or asynchronous function to execute when "Confirm" is successfully pressed. Use functools.partial if it requires any extra arguments other than interaction.         |
+|         `parent_view`          |   `Any`    |                  `None`                  |                                                   Optional parent view whose message will be updated after action completion or timeout.                                                   |
+| `parent_view_refresh_function` | `Callable` |                  `None`                  | Synchronous or asynchronous callable accepting no arguments (Use `functools.partial` if it requires any arguments) to update the parent view message after a 1.5-second delayed execution. |
+|      `*args` / `**kwargs`      |     -      |                    -                     |                                           Extra positional and keyword arguments forwarded directly into your custom `on_confirmation_callback`.                                           |
