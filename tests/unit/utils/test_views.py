@@ -44,15 +44,19 @@ async def test_confirmation_view_lifecycle_and_parent_refresh():
     interaction.response = MagicMock()
     interaction.response.is_done.return_value = False
     interaction.response.edit_message = AsyncMock()
+    interaction.message = MagicMock(spec=discord.Message)
+    interaction.message.edit = AsyncMock()
 
     refresh_called = []
 
     async def async_refresh():
         refresh_called.append("async")
 
+    parent_view = MagicMock(spec=discord.ui.View)
     view = ConfirmationView(
         user=mock_user,
-        parent_view_refresh_function=async_refresh
+        parent_view=parent_view,
+        parent_view_rebuild_function=async_refresh
     )
 
     # Test confirmation callback
@@ -76,6 +80,8 @@ async def test_destructive_confirmation_view_cancel_and_sync_refresh():
     interaction.response = MagicMock()
     interaction.response.is_done.return_value = True
     interaction.response.edit_original_response = AsyncMock()
+    interaction.message = MagicMock(spec=discord.Message)
+    interaction.message.edit = AsyncMock()
 
     refresh_called = []
 
@@ -84,9 +90,11 @@ async def test_destructive_confirmation_view_cancel_and_sync_refresh():
 
     partial_refresh = partial(sync_refresh, "sync_val")
 
+    parent_view = MagicMock(spec=discord.ui.View)
     view = DestructiveConfirmationView(
         user=mock_user,
-        parent_view_refresh_function=partial_refresh
+        parent_view=parent_view,
+        parent_view_rebuild_function=partial_refresh
     )
 
     # Test cancel callback
@@ -109,10 +117,14 @@ async def test_confirmation_view_timeout_refresh():
     def refresh():
         refresh_called.append("timeout")
 
+    parent_view = MagicMock(spec=discord.ui.View)
     view = ConfirmationView(
         user=mock_user,
-        parent_view_refresh_function=refresh
+        parent_view=parent_view,
+        parent_view_rebuild_function=refresh
     )
+    view.message = MagicMock(spec=discord.Message)
+    view.message.edit = AsyncMock()
 
     assert view.value is None
     await view.on_timeout()
