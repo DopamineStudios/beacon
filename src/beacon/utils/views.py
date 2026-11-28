@@ -163,7 +163,7 @@ class BaseConfirmationView(PrivateLayoutView):
                 self.parent_view_rebuild_function()
         if interaction:
             try:
-                await interaction.message.edit(view=self.parent_view)
+                await interaction.edit_original_response(view=self.parent_view)
             except discord.HTTPException:
                 pass
         elif self.message:
