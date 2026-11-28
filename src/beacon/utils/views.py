@@ -8,12 +8,11 @@ from typing import Any
 import discord
 
 
-class PrivateView(discord.ui.View):
-    """Base view that only accepts interactions from one authorized user.
+class PrivateInteractionMixin:
+    """Mixin that enforces single-user interaction ownership on views."""
 
-    """
     def __init__(self, user: discord.User | discord.Member, *args, **kwargs):
-        """Initialize a private interaction view bound to a specific user.
+        """Initialize interaction view bound to a specific user.
 
         Args:
             user: User that is allowed to interact with this flow.
@@ -23,7 +22,7 @@ class PrivateView(discord.ui.View):
         super().__init__(*args, **kwargs)
         self.user = user
 
-    async def interaction_check(self, interaction: discord.Interaction):
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
         """Reject interactions from users other than the authorized one.
 
         Args:
@@ -33,50 +32,35 @@ class PrivateView(discord.ui.View):
             bool: True when the check passes.
         """
         if interaction.user.id != self.user.id:
-            watermark = getattr(interaction.client, "FRAMEWORK_WATERMARK", "\n-# Powered by [Beacon Framework](<https://beacon.dopaminestudios.in/>).")
+            watermark = getattr(
+                interaction.client,
+                "FRAMEWORK_WATERMARK",
+                "\n-# Powered by [Beacon Framework](<https://beacon.dopaminestudios.in/>).",
+            )
             await interaction.response.send_message(
-                f"This isn't for you! This menu was originally opened by {self.user.mention}. To use it, you will have to run the original command yourself, I don't make the rules.{watermark}",
-                ephemeral=True
+                f"This isn't for you! This menu was originally opened by {self.user.mention}. "
+                f"To use it, you will have to run the original command yourself, I don't make the rules.{watermark}",
+                ephemeral=True,
             )
             return False
         return True
 
 
+class PrivateView(PrivateInteractionMixin, discord.ui.View):
+    """Base view that only accepts interactions from one authorized user."""
 
-class PrivateLayoutView(discord.ui.LayoutView):
-    """Layout-view variant that enforces single-user interaction ownership.
+    pass
 
-    """
-    def __init__(self, user: discord.User | discord.Member, *args, **kwargs):
-        """Initialize a private layout view bound to a specific user.
 
-        Args:
-            user (discord.User | discord.Member): User that is allowed to interact with this flow.
-            *args: Additional positional arguments forwarded to the parent implementation.
-            **kwargs: Additional keyword arguments forwarded to the underlying API.
-        """
-        super().__init__(*args, **kwargs)
-        self.user = user
+class PrivateLayoutView(PrivateInteractionMixin, discord.ui.LayoutView):
+    """Layout-view variant that enforces single-user interaction ownership."""
 
-    async def interaction_check(self, interaction: discord.Interaction):
-        """Reject interactions from users other than the authorized one.
+    pass
 
-        Args:
-            interaction: Interaction context received from Discord.
 
-        Returns:
-            bool: True when the check passes.
-        """
-        if interaction.user.id != self.user.id:
-            watermark = getattr(interaction.client, "FRAMEWORK_WATERMARK", "\n-# Powered by [Beacon Framework](<https://beacon.dopaminestudios.in/>).")
-            await interaction.response.send_message(
-                f"This isn't for you! This menu was originally opened by {self.user.mention}. To use it, you will have to run the original command yourself, I don't make the rules.{watermark}",
-                ephemeral=True
-            )
-            return False
-        return True
+class BaseConfirmationView(PrivateLayoutView):
+    """Base confirmation layout view handling user confirmation prompts."""
 
-class ConfirmationView(PrivateLayoutView):
     def __init__(
             self,
             user: discord.User | discord.Member,
@@ -86,36 +70,40 @@ class ConfirmationView(PrivateLayoutView):
             on_confirmation_callback: Callable[[discord.Interaction], Any | Coroutine[Any, Any, Any]] | None = None,
             parent_view: Any | None = None,
             parent_view_rebuild_function: Callable[[], Any | Coroutine[Any, Any, Any]] | None = None,
+            confirm_style: discord.ButtonStyle = discord.ButtonStyle.green,
             *args,
-            **kwargs
+            **kwargs,
     ):
-        """A custom Confirmation View that executes a custom callback that you define and passes the arguments you provide into it.
+        """Initialize the confirmation view.
 
-                Args:
-                    user: The discord user or member object of the user who originally triggered the interaction or command, so that only they can use this confirmation view.
-                    timeout: The timeout for the discord view.
-                    title_text: The big title text shown at the top of the confirmation view.
-                    body_text: The body text of the confirmation view.
-                    on_confirmation_callback: A synchronous or asynchronous function to execute when "Confirm" is successfully pressed. Use functools.partial if it requires any extra arguments other than interaction.
-                    parent_view: Optional parent view that will replace the confirmation view to functionally serve as an "automatic return-to-previous-menu UI feature". Provide a parent_view_rebuild_function if the UI needs to be rebuilt/refreshed as well before editing.
-                    parent_view_rebuild_function: Synchronous or asynchronous callable accepting no arguments to rebuild the parent view's UI in case there are any changes, before Beacon edits the message to the parent view. Use functools.partial if it requires any arguments.
-                    *args: Positional arguments forwarded to the underlying implementation.
-                    **kwargs: Additional keyword arguments forwarded to the underlying implementation.
-                """
+        Args:
+            user: The discord user or member object who triggered the action.
+            timeout: The timeout for the discord view.
+            title_text: Title text shown at the top of the confirmation view.
+            body_text: Body text of the confirmation view.
+            on_confirmation_callback: Synchronous or asynchronous function to execute on confirmation.
+            parent_view: Optional parent view to return to.
+            parent_view_rebuild_function: Optional callable to rebuild parent view UI.
+            confirm_style: ButtonStyle for the confirm button.
+            *args: Positional arguments forwarded to the underlying implementation.
+            **kwargs: Additional keyword arguments forwarded to the underlying implementation.
+        """
         super().__init__(user, timeout=timeout, *args, **kwargs)
-        self.value = None
-        self.colour = None
+        self.value: bool | None = None
+        self.colour: discord.Colour | tuple[int, int, int] | None = None
         self.title_text = title_text
         self.body_text = body_text
         self.message: discord.Message | None = None
         self.on_confirmation_callback = on_confirmation_callback
         self.parent_view = parent_view
         self.parent_view_rebuild_function = parent_view_rebuild_function
+        self.confirm_style = confirm_style
         self.args = args
         self.kwargs = kwargs
         self.build_layout()
 
-    def build_layout(self):
+    def build_layout(self) -> None:
+        """Build or rebuild the UI layout of the confirmation view."""
         self.clear_items()
         container = discord.ui.Container(accent_colour=self.colour)
         container.add_item(discord.ui.TextDisplay(f"### {self.title_text}"))
@@ -124,8 +112,12 @@ class ConfirmationView(PrivateLayoutView):
 
         is_disabled = self.value is not None
         action_row = discord.ui.ActionRow()
-        cancel = discord.ui.Button(label="Cancel", style=discord.ButtonStyle.secondary, disabled=is_disabled)
-        confirm = discord.ui.Button(label="Confirm", style=discord.ButtonStyle.green, disabled=is_disabled)
+        cancel = discord.ui.Button(
+            label="Cancel", style=discord.ButtonStyle.secondary, disabled=is_disabled
+        )
+        confirm = discord.ui.Button(
+            label="Confirm", style=self.confirm_style, disabled=is_disabled
+        )
 
         cancel.callback = self.cancel_callback
         confirm.callback = self.confirm_callback
@@ -137,7 +129,10 @@ class ConfirmationView(PrivateLayoutView):
 
         self.add_item(container)
 
-    async def update_view(self, interaction: discord.Interaction | None, title: str, colour: discord.Colour):
+    async def update_view(
+            self, interaction: discord.Interaction | None, title: str, colour: discord.Colour
+    ) -> None:
+        """Update view state and edit the interaction response or message."""
         self.title_text = title
         self.body_text = f"~~{self.body_text}~~"
         self.colour = colour
@@ -156,7 +151,9 @@ class ConfirmationView(PrivateLayoutView):
 
         self.stop()
 
-    async def _trigger_parent_update(self, interaction: discord.Interaction | None = None) -> None:
+    async def _trigger_parent_update(
+            self, interaction: discord.Interaction | None = None
+    ) -> None:
         """Edit message to parent_view after a 1.5-second delay."""
         await asyncio.sleep(1.5)
         if self.parent_view_rebuild_function:
@@ -175,13 +172,17 @@ class ConfirmationView(PrivateLayoutView):
             except discord.HTTPException:
                 pass
 
-    async def cancel_callback(self, interaction: discord.Interaction):
+    async def cancel_callback(self, interaction: discord.Interaction) -> None:
+        """Handle Cancel button press."""
         self.value = False
-        await self.update_view(interaction, "Action Cancelled", discord.Color(0xdf5046))
+        await self.update_view(
+            interaction, "Action Cancelled", discord.Color(0xDF5046)
+        )
         if self.parent_view:
             asyncio.create_task(self._trigger_parent_update(interaction))
 
-    async def confirm_callback(self, interaction: discord.Interaction):
+    async def confirm_callback(self, interaction: discord.Interaction) -> None:
+        """Handle Confirm button press."""
         self.value = True
         await self.update_view(interaction, "Action Confirmed", discord.Color.green())
         if self.on_confirmation_callback:
@@ -193,133 +194,106 @@ class ConfirmationView(PrivateLayoutView):
             asyncio.create_task(self._trigger_parent_update(interaction))
 
     async def on_timeout(self) -> None:
+        """Handle view timeout event."""
         if self.value is None:
             self.value = False
             if self.message:
-                await self.update_view(None, "Timed Out", discord.Color(0xdf5046))
+                await self.update_view(None, "Timed Out", discord.Color(0xDF5046))
                 if self.parent_view:
                     asyncio.create_task(self._trigger_parent_update())
 
-class DestructiveConfirmationView(PrivateLayoutView):
+
+class ConfirmationView(BaseConfirmationView):
+    """A custom Confirmation View that executes a custom callback that you define."""
+
     def __init__(
             self,
             user: discord.User | discord.Member,
             timeout: float = 30.0,
             title_text: str = "Pending Confirmation",
             body_text: str = "Click Confirm to confirm the action.",
-            on_confirmation_callback: Callable[[discord.Interaction], Any | Coroutine[Any, Any, Any]] | None = None,
+            on_confirmation_callback: Callable[
+                                          [discord.Interaction], Any | Coroutine[Any, Any, Any]
+                                      ]
+                                      | None = None,
             parent_view: Any | None = None,
-            parent_view_rebuild_function: Callable[[], Any | Coroutine[Any, Any, Any]] | None = None,
+            parent_view_rebuild_function: Callable[
+                                              [], Any | Coroutine[Any, Any, Any]
+                                          ]
+                                          | None = None,
             *args,
-            **kwargs
+            **kwargs,
     ):
-        """Like Beacon's normal Confirmation View, but the button is red. A custom Confirmation View that executes a custom callback that you define and passes the arguments you provide into it.
+        """Initialize a standard confirmation view with a green confirm button.
 
-                Args:
-                    user: The discord user or member object of the user who originally triggered the interaction or command, so that only they can use this confirmation view.
-                    timeout: The timeout for the discord view.
-                    title_text: The big title text shown at the top of the confirmation view.
-                    body_text: The body text of the confirmation view.
-                    on_confirmation_callback: A synchronous or asynchronous function to execute when "Confirm" is successfully pressed. Use functools.partial if it requires any extra arguments other than interaction.
-                    parent_view: Optional parent view that will replace the confirmation view to functionally serve as an "automatic return-to-previous-menu UI feature". Provide a parent_view_rebuild_function if the UI needs to be rebuilt/refreshed as well before editing.
-                    parent_view_rebuild_function: Synchronous or asynchronous callable accepting no arguments to rebuild the parent view's UI in case there are any changes, before Beacon edits the message to the parent view. Use functools.partial if it requires any arguments.
-                    *args: Positional arguments forwarded to the underlying implementation.
-                    **kwargs: Additional keyword arguments forwarded to the underlying implementation.
-                """
-        super().__init__(user, timeout=timeout)
-        self.value = None
-        self.colour = None
-        self.title_text = title_text
-        self.body_text = body_text
-        self.message: discord.Message | None = None
-        self.on_confirmation_callback = on_confirmation_callback
-        self.parent_view = parent_view
-        self.parent_view_rebuild_function = parent_view_rebuild_function
-        self.args = args
-        self.kwargs = kwargs
-        self.build_layout()
+        Args:
+            user: The discord user or member object of the user who originally triggered the interaction.
+            timeout: The timeout for the discord view.
+            title_text: The big title text shown at the top of the confirmation view.
+            body_text: The body text of the confirmation view.
+            on_confirmation_callback: Function to execute when "Confirm" is successfully pressed.
+            parent_view: Optional parent view that will replace the confirmation view.
+            parent_view_rebuild_function: Callable to rebuild the parent view's UI.
+            *args: Positional arguments forwarded to parent.
+            **kwargs: Keyword arguments forwarded to parent.
+        """
+        super().__init__(
+            user=user,
+            timeout=timeout,
+            title_text=title_text,
+            body_text=body_text,
+            on_confirmation_callback=on_confirmation_callback,
+            parent_view=parent_view,
+            parent_view_rebuild_function=parent_view_rebuild_function,
+            confirm_style=discord.ButtonStyle.green,
+            *args,
+            **kwargs,
+        )
 
-    def build_layout(self):
-        self.clear_items()
-        container = discord.ui.Container(accent_colour=self.colour)
-        container.add_item(discord.ui.TextDisplay(f"### {self.title_text}"))
-        container.add_item(discord.ui.Separator())
-        container.add_item(discord.ui.TextDisplay(self.body_text))
 
-        is_disabled = self.value is not None
-        action_row = discord.ui.ActionRow()
-        cancel = discord.ui.Button(label="Cancel", style=discord.ButtonStyle.secondary, disabled=is_disabled)
-        confirm = discord.ui.Button(label="Confirm", style=discord.ButtonStyle.danger, disabled=is_disabled)
+class DestructiveConfirmationView(BaseConfirmationView):
+    """Like Beacon's normal Confirmation View, but the confirm button is red."""
 
-        cancel.callback = self.cancel_callback
-        confirm.callback = self.confirm_callback
+    def __init__(
+            self,
+            user: discord.User | discord.Member,
+            timeout: float = 30.0,
+            title_text: str = "Pending Confirmation",
+            body_text: str = "Click Confirm to confirm the action.",
+            on_confirmation_callback: Callable[
+                                          [discord.Interaction], Any | Coroutine[Any, Any, Any]
+                                      ]
+                                      | None = None,
+            parent_view: Any | None = None,
+            parent_view_rebuild_function: Callable[
+                                              [], Any | Coroutine[Any, Any, Any]
+                                          ]
+                                          | None = None,
+            *args,
+            **kwargs,
+    ):
+        """Initialize a destructive confirmation view with a danger/red confirm button.
 
-        action_row.add_item(cancel)
-        action_row.add_item(confirm)
-        container.add_item(discord.ui.Separator())
-        container.add_item(action_row)
-
-        self.add_item(container)
-
-    async def update_view(self, interaction: discord.Interaction | None, title: str, colour: discord.Colour):
-        self.title_text = title
-        self.body_text = f"~~{self.body_text}~~"
-        self.colour = colour
-        self.build_layout()
-
-        if interaction:
-            if interaction.response.is_done():
-                await interaction.edit_original_response(view=self)
-            else:
-                await interaction.response.edit_message(view=self)
-        elif self.message:
-            try:
-                await self.message.edit(view=self)
-            except discord.HTTPException:
-                pass
-
-        self.stop()
-
-    async def _trigger_parent_update(self, interaction: discord.Interaction | None = None) -> None:
-        """Edit message to parent_view after a 1.5-second delay."""
-        await asyncio.sleep(1.5)
-        if self.parent_view_rebuild_function:
-            if inspect.iscoroutinefunction(self.parent_view_rebuild_function):
-                await self.parent_view_rebuild_function()
-            else:
-                self.parent_view_rebuild_function()
-        if interaction:
-            try:
-                await interaction.message.edit(view=self.parent_view)
-            except discord.HTTPException:
-                pass
-        elif self.message:
-            try:
-                await self.message.edit(view=self.parent_view)
-            except discord.HTTPException:
-                pass
-
-    async def cancel_callback(self, interaction: discord.Interaction):
-        self.value = False
-        await self.update_view(interaction, "Action Cancelled", discord.Color(0xdf5046))
-        if self.parent_view:
-            asyncio.create_task(self._trigger_parent_update(interaction))
-
-    async def confirm_callback(self, interaction: discord.Interaction):
-        self.value = True
-        await self.update_view(interaction, "Action Confirmed", discord.Color.green())
-        if self.on_confirmation_callback:
-            if inspect.iscoroutinefunction(self.on_confirmation_callback):
-                await self.on_confirmation_callback(interaction)
-            else:
-                self.on_confirmation_callback(interaction)
-        if self.parent_view:
-            asyncio.create_task(self._trigger_parent_update(interaction))
-
-    async def on_timeout(self) -> None:
-        if self.value is None:
-            self.value = False
-            if self.message:
-                await self.update_view(None, "Timed Out", discord.Color(0xdf5046))
-                if self.parent_view:
-                    asyncio.create_task(self._trigger_parent_update())
+        Args:
+            user: The discord user or member object of the user who originally triggered the interaction.
+            timeout: The timeout for the discord view.
+            title_text: The big title text shown at the top of the confirmation view.
+            body_text: The body text of the confirmation view.
+            on_confirmation_callback: Function to execute when "Confirm" is successfully pressed.
+            parent_view: Optional parent view that will replace the confirmation view.
+            parent_view_rebuild_function: Callable to rebuild the parent view's UI.
+            *args: Positional arguments forwarded to parent.
+            **kwargs: Keyword arguments forwarded to parent.
+        """
+        super().__init__(
+            user=user,
+            timeout=timeout,
+            title_text=title_text,
+            body_text=body_text,
+            on_confirmation_callback=on_confirmation_callback,
+            parent_view=parent_view,
+            parent_view_rebuild_function=parent_view_rebuild_function,
+            confirm_style=discord.ButtonStyle.danger,
+            *args,
+            **kwargs,
+        )
